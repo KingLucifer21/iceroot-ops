@@ -1,3 +1,5 @@
+import { formatUnits } from './csv.mjs';
+
 const DEFAULT_RELAY = 'https://api-testnet.iceroot.com/api';
 const DEFAULT_SITE = 'https://iceroot.com';
 
@@ -116,4 +118,54 @@ export async function fetchBounties({ site = DEFAULT_SITE } = {}, fetchImpl = fe
     })),
     latestNodeUpdate: updates?.updates?.[0] ?? updates?.latest ?? null,
   };
+}
+
+export async function fetchAccount(address, { relay = DEFAULT_RELAY, network = 'testnet' } = {}, fetchImpl = fetch) {
+  const data = await postJson(
+    `${relay}/account/details`,
+    {
+      network_identifier: { blockchain: 'iceroot', network },
+      account_identifier: { address },
+      include_keys: true,
+    },
+    fetchImpl
+  );
+  const balances = (data.balances ?? []).map((b) => {
+    const decimals = b.currency?.decimals ?? 18;
+    const raw = b.value ?? '0';
+    return {
+      symbol: b.currency?.symbol ?? 'UNKNOWN',
+      assetId: b.currency?.metadata?.asset_id ?? null,
+      decimals,
+      raw,
+      formatted: formatUnits(BigInt(raw), decimals),
+    };
+  });
+  return {
+    address: data.address ?? address,
+    exists: Boolean(data.exists),
+    nonce: data.nonce ?? '0',
+    mempoolNonce: data.mempool_nonce ?? data.nonce ?? '0',
+    authState: data.authentication?.state ?? 'none',
+    balances,
+  };
+}
+
+export async function fetchAssets({ relay = DEFAULT_RELAY, network = 'testnet', limit = 100, offset = 0 } = {}, fetchImpl = fetch) {
+  const data = await postJson(
+    `${relay}/asset/list`,
+    { network_identifier: { blockchain: 'iceroot', network }, limit, offset },
+    fetchImpl
+  );
+  return (data.assets ?? []).map((a) => {
+    const decimals = a.currency?.decimals ?? 0;
+    const rawSupply = a.supply ?? a.currency?.metadata?.supply ?? '0';
+    return {
+      symbol: a.currency?.symbol ?? '?',
+      name: a.name ?? a.currency?.metadata?.name ?? '(unnamed)',
+      assetId: a.currency?.metadata?.asset_id ?? null,
+      decimals,
+      supply: rawSupply !== '0' ? formatUnits(BigInt(rawSupply), decimals) : '0',
+    };
+  });
 }

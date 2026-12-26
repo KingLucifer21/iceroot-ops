@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 import { readFile } from 'node:fs/promises';
 import { validateSeedbedCsv } from '../src/csv.mjs';
-import { analyzeValidators, fetchBounties, fetchNetworkStatus, fetchValidators } from '../src/api.mjs';
+import {
+  analyzeValidators,
+  fetchAccount,
+  fetchAssets,
+  fetchBounties,
+  fetchNetworkStatus,
+  fetchValidators,
+} from '../src/api.mjs';
 
 function usage() {
   console.log(`iceroot-ops — IceRoot Testnet & Validator Operations CLI
@@ -9,6 +16,8 @@ function usage() {
 Usage:
   iceroot-ops status [--json]
   iceroot-ops validators [name_or_address] [--json]
+  iceroot-ops account <tice1_address> [--json]
+  iceroot-ops assets [--json]
   iceroot-ops bounties [--json]
   iceroot-ops validate-csv <path> [--decimals 18] [--prefix tice] [--json]
 `);
@@ -69,6 +78,37 @@ async function main() {
     console.log('\nRecent cases:');
     for (const c of report.recentCases) {
       console.log(`  #${c.id} [${c.category}] +${c.amountRoot} ROOT -> ${c.name}: ${c.title}`);
+    }
+    return;
+  }
+
+  if (cmd === 'account') {
+    const address = args[1];
+    if (!address || address.startsWith('--')) {
+      console.error('Error: provide an IceRoot address (e.g. tice1...)');
+      process.exit(1);
+    }
+    const acct = await fetchAccount(address);
+    if (asJson) return console.log(JSON.stringify(acct, null, 2));
+    console.log(`Account: ${acct.address}`);
+    console.log(`Exists: ${acct.exists} | Auth: ${acct.authState} | Nonce: ${acct.nonce} (mempool: ${acct.mempoolNonce})`);
+    console.log('Balances:');
+    if (!acct.balances.length) {
+      console.log('  (none)');
+    } else {
+      for (const b of acct.balances) {
+        console.log(`  ${b.symbol}: ${b.formatted}`);
+      }
+    }
+    return;
+  }
+
+  if (cmd === 'assets') {
+    const list = await fetchAssets();
+    if (asJson) return console.log(JSON.stringify(list, null, 2));
+    console.log(`Native Assets (${list.length}):`);
+    for (const a of list) {
+      console.log(`  ${a.symbol} (${a.name}) | decimals=${a.decimals} | id=${a.assetId}`);
     }
     return;
   }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSeedbedCsv, parseAmountToUnits, formatUnits } from '../src/csv.mjs';
-import { analyzeValidators } from '../src/api.mjs';
+import { analyzeValidators, fetchAccount, fetchAssets } from '../src/api.mjs';
 
 test('parseAmountToUnits and formatUnits handle exact decimals', () => {
   assert.equal(parseAmountToUnits('12.34', 6), 12340000n);
@@ -43,4 +43,45 @@ test('analyzeValidators identifies rank 53 cutoff and matches queries', () => {
   assert.equal(report.cutoffRank53.voteWeightRoot, 350);
   assert.equal(report.runnerUpRank54.name, 'beta');
   assert.equal(report.matches.length, 1);
+});
+
+test('fetchAccount and fetchAssets format balances and native assets', async () => {
+  const mockFetch = async (url) => ({
+    ok: true,
+    json: async () => {
+      if (url.endsWith('/account/details')) {
+        return {
+          address: 'tice1' + 'a'.repeat(58),
+          exists: true,
+          nonce: '2',
+          mempool_nonce: '2',
+          authentication: { state: 'key' },
+          balances: [
+            {
+              currency: { symbol: 'tROOT', decimals: 18, metadata: { asset_id: '0'.repeat(64) } },
+              value: '50000000000000000000',
+            },
+          ],
+        };
+      }
+      return {
+        assets: [
+          {
+            name: 'Demo Token',
+            currency: { symbol: 'DEMO', decimals: 2, metadata: { asset_id: '1'.repeat(64) } },
+          },
+        ],
+      };
+    },
+  });
+
+  const acct = await fetchAccount('tice1' + 'a'.repeat(58), {}, mockFetch);
+  assert.equal(acct.exists, true);
+  assert.equal(acct.balances[0].symbol, 'tROOT');
+  assert.equal(acct.balances[0].formatted, '50');
+
+  const assets = await fetchAssets({}, mockFetch);
+  assert.equal(assets.length, 1);
+  assert.equal(assets[0].symbol, 'DEMO');
+  assert.equal(assets[0].decimals, 2);
 });
