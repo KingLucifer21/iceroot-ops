@@ -1,0 +1,16 @@
+{
+  "name": "iceroot-ops",
+  "version": "0.1.0",
+  "description": "Zero-dependency CLI for IceRoot testnet health, Top-53 validator cutoff tracking, community bounty monitoring, and Seedbed batch CSV validation.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "bin": {
+    "iceroot-ops": "./bin/iceroot-ops.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  }
+}
