@@ -1,2 +1,6 @@
 node_modules/
 SUBMISSION_PLAYBOOK.md
+.watcher-state.json
+watcher-status.json
+watcher-events.jsonl
+

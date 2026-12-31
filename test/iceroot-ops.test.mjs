@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { validateSeedbedCsv, parseAmountToUnits, formatUnits } from '../src/csv.mjs';
 import { analyzeValidators, fetchAccount, fetchAssets } from '../src/api.mjs';
+import { matchDiscordCases, runTick } from '../bin/iceroot-watcher.mjs';
 
 test('parseAmountToUnits and formatUnits handle exact decimals', () => {
   assert.equal(parseAmountToUnits('12.34', 6), 12340000n);
@@ -84,4 +85,32 @@ test('fetchAccount and fetchAssets format balances and native assets', async () 
   assert.equal(assets.length, 1);
   assert.equal(assets[0].symbol, 'DEMO');
   assert.equal(assets[0].decimals, 2);
+});
+
+test('matchDiscordCases detects handles case-insensitively and runTick suppresses single transient errors', async () => {
+  const cases = [
+    { id: 59, name: 'ucokgaming_21', amount_root: 150, title: 'Reports' },
+    { id: 58, name: 'other', amount_root: 10, title: 'Other' },
+  ];
+  const matched = matchDiscordCases(cases);
+  assert.equal(matched.length, 1);
+  assert.equal(matched[0].id, 59);
+
+  const logged = [];
+  const logFn = async (type, message) => {
+    const e = { type, message };
+    logged.push(e);
+    return e;
+  };
+  const failFetch = async () => {
+    throw new Error('timeout');
+  };
+  const state = { tick: 0 };
+
+  await runTick(state, { dryRun: true, fetchImpl: failFetch, logFn });
+  assert.equal(logged.length, 0); // suppressed on 1st failure
+  await runTick(state, { dryRun: true, fetchImpl: failFetch, logFn });
+  assert.equal(logged.length, 0); // suppressed on 2nd failure
+  await runTick(state, { dryRun: true, fetchImpl: failFetch, logFn });
+  assert.ok(logged.some((e) => e.type === 'ERROR_TESTNET_API')); // fires on 3rd consecutive failure
 });
